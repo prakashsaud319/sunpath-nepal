@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>SunPath Nepal — Sun &amp; Shadow Planner for Homes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+Devanagari:wght@500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root{
+        --bg:#eef2f5; --surface:#ffffff; --surface2:#f6f8fa;
+        --ink:#15222f; --muted:#5a6d7f; --line:#d5dfe7;
+        --sun:#e07f1f; --sun-soft:#fdeeda; --sky:#2568a8; --sky-soft:#e3eefb;
+        --shadow-fill:rgba(43,66,94,.34); --good:#1d7a4c; --warn:#b3540e; --bad:#b3352b;
+        --house:#fdfdfb; --house-line:#33475e; --plot:#e9f0e6; --road:#c8d2da;
+        --radius:14px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0b131d; --surface:#131f2d; --surface2:#0f1a27;
+          --ink:#e7eef5; --muted:#93a7ba; --line:#26384c;
+          --sun:#f59e42; --sun-soft:#3a2a12; --sky:#6db1ec; --sky-soft:#16283d;
+          --shadow-fill:rgba(120,160,210,.30);
+          --good:#4cc07e; --warn:#f0a35e; --bad:#f07a6d;
+          --house:#1d2c3d; --house-line:#9db4c9; --plot:#15251c; --road:#2b3c4e;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html{ -webkit-text-size-adjust:100%; }
+      body{
+        margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Archivo","Noto Sans Devanagari",system-ui,sans-serif;
+        line-height:1.45;
+      }
+      .wrap{ max-width:1180px; margin:0 auto; padding:18px 16px 40px; }
+      a{ color:var(--sky); }
+      .mono{ font-family:"IBM Plex Mono",ui-monospace,monospace; }
+
+      /* Header */
+      header.top{ display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start; justify-content:space-between; margin-bottom:16px; }
+      header.top h1{ margin:0; font-size:clamp(1.55rem,4.5vw,2.3rem); font-weight:800; letter-spacing:-.01em; }
+      header.top h1 .ne{ color:var(--sun); }
+      .subtitle{ margin:4px 0 6px; color:var(--muted); font-size:1rem; max-width:56ch; }
+      .author{ margin:0; font-size:.86rem; color:var(--muted); }
+      .author strong{ color:var(--ink); }
+      .lang-toggle{ display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:var(--surface); }
+      .lang-toggle button{ border:0; background:transparent; color:var(--muted); font:inherit; font-weight:600; padding:8px 16px; cursor:pointer; min-height:38px; }
+      .lang-toggle button.on{ background:var(--ink); color:var(--bg); }
+
+      /* Cards & layout */
+      .card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px; }
+      .card h2{ margin:0 0 4px; font-size:1.08rem; font-weight:700; }
+      .card .hint{ margin:0 0 12px; color:var(--muted); font-size:.88rem; }
+      .controls{ display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px 18px; margin-bottom:16px; }
+      .field label{ display:block; font-size:.82rem; font-weight:600; color:var(--muted); margin-bottom:6px; }
+      .field select,.field input[type="date"],.field input[type="number"]{
+        width:100%; font:inherit; padding:8px 10px; border:1px solid var(--line);
+        border-radius:9px; background:var(--surface2); color:var(--ink); min-height:40px;
+      }
+      .field input[type="range"]{ width:100%; accent-color:var(--sun); min-height:28px; }
+      .val{ font-family:"IBM Plex Mono",monospace; font-weight:600; color:var(--ink); font-size:.95rem; }
+      .seg{ display:flex; gap:6px; }
+      .seg button{
+        flex:1; font:inherit; font-weight:700; padding:8px 0; border-radius:9px; cursor:pointer;
+        border:1px solid var(--line); background:var(--surface2); color:var(--muted); min-height:40px;
+      }
+      .seg button.on{ background:var(--sun); border-color:var(--sun); color:#fff; }
+      .time-row{ display:flex; align-items:center; gap:10px; }
+      .time-row input[type="range"]{ flex:1; }
+      #playBtn{
+        font:inherit; font-weight:700; border:1px solid var(--line); background:var(--surface2);
+        color:var(--ink); border-radius:9px; padding:8px 14px; cursor:pointer; min-height:40px; white-space:nowrap;
+      }
+      #playBtn.playing{ background:var(--sun); border-color:var(--sun); color:#fff; }
+
+      .stage{ display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:16px; margin-bottom:16px; }
+      @media (max-width:820px){ .stage{ grid-template-columns:1fr; } }
+      .diagram-box{ display:flex; flex-direction:column; }
+      svg#diagram{ width:100%; height:auto; display:block; }
+      .legend{ display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:10px; font-size:.82rem; color:var(--muted); }
+      .legend span{ display:inline-flex; align-items:center; gap:6px; }
+      .sw{ width:14px; height:14px; border-radius:4px; display:inline-block; border:1px solid var(--line); }
+
+      .readouts{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+      .ro{ background:var(--surface2); border:1px solid var(--line); border-radius:11px; padding:10px 12px; }
+      .ro .k{ font-size:.76rem; font-weight:600; color:var(--muted); }
+      .ro .v{ font-family:"IBM Plex Mono",monospace; font-size:1.22rem; font-weight:600; margin-top:2px; }
+      .ro .s{ font-size:.78rem; color:var(--muted); }
+      .ro.wide{ grid-column:1 / -1; }
+      .sun-state{ font-size:1rem; font-weight:700; }
+      .sun-state .dir{ color:var(--sun); }
+
+      /* Facades */
+      .facades{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+      .fac{ border:1px solid var(--line); border-radius:11px; padding:12px; background:var(--surface2); }
+      .fac .fname{ font-weight:700; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+      .fac .fdir{ font-family:"IBM Plex Mono",monospace; color:var(--sky); font-weight:600; }
+      .fac .fhours{ font-family:"IBM Plex Mono",monospace; font-size:1.3rem; font-weight:600; margin:4px 0 2px; }
+      .fac .fnote{ font-size:.8rem; color:var(--muted); }
+      .badge{ font-size:.7rem; font-weight:700; padding:3px 8px; border-radius:999px; background:var(--line); color:var(--muted); white-space:nowrap; }
+      .badge.lit{ background:var(--sun); color:#fff; }
+
+      /* Room planner */
+      .planner{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; margin-bottom:16px; }
+      @media (max-width:820px){ .planner{ grid-template-columns:1fr; } }
+      .plan-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+      .cell{
+        border:1.5px solid var(--line); border-radius:10px; padding:7px; background:var(--surface2);
+        min-height:86px; display:flex; flex-direction:column; gap:4px; cursor:pointer;
+      }
+      .cell.lit{ background:var(--sun-soft); border-color:var(--sun); }
+      .cell.sel{ outline:2px solid var(--sky); outline-offset:1px; }
+      .cell select{ font:inherit; font-size:.82rem; font-weight:600; width:100%; border:0; background:transparent; color:var(--ink); padding:2px 0; min-height:30px; cursor:pointer; }
+      .cell .ch{ font-size:.72rem; color:var(--muted); font-family:"IBM Plex Mono",monospace; }
+      .cell .cpos{ font-size:.68rem; font-weight:700; color:var(--sky); }
+      .edge-labels{ display:flex; justify-content:space-between; font-size:.74rem; color:var(--muted); margin:6px 2px 0; }
+      .edge-labels .roadlab{ color:var(--warn); font-weight:700; }
+      .verdict{ border:1px solid var(--line); border-radius:11px; padding:12px 14px; background:var(--surface2); }
+      .verdict .grade{ font-weight:800; font-size:1.02rem; }
+      .grade.good{ color:var(--good); } .grade.ok{ color:var(--warn); } .grade.poor{ color:var(--bad); }
+      .verdict p{ margin:6px 0 0; font-size:.92rem; }
+      .advisor-list{ margin:10px 0 0; padding-left:18px; font-size:.9rem; }
+      .advisor-list li{ margin-bottom:6px; }
+
+      /* Compare */
+      .compare{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+      @media (max-width:640px){ .compare{ grid-template-columns:1fr; } }
+      .season{ border:1px solid var(--line); border-radius:11px; padding:14px; background:var(--surface2); }
+      .season h3{ margin:0 0 8px; font-size:1rem; }
+      .season.winter h3{ color:var(--sky); } .season.summer h3{ color:var(--sun); }
+      .season table{ width:100%; border-collapse:collapse; font-size:.9rem; }
+      .season td{ padding:4px 0; border-bottom:1px dashed var(--line); }
+      .season td:last-child{ text-align:right; font-family:"IBM Plex Mono",monospace; font-weight:600; }
+      .season tr:last-child td{ border-bottom:0; }
+      .daybar{ height:8px; border-radius:99px; background:var(--line); margin-top:10px; overflow:hidden; }
+      .daybar i{ display:block; height:100%; background:var(--sun); }
+      .insight{ margin-top:12px; font-size:.92rem; background:var(--sky-soft); border-radius:11px; padding:12px 14px; }
+
+      .guide-list{ margin:0; padding-left:18px; font-size:.93rem; }
+      .guide-list li{ margin-bottom:8px; }
+      .guide-list b{ color:var(--ink); }
+      footer{ margin-top:18px; color:var(--muted); font-size:.85rem; text-align:center; }
+      .stack{ display:flex; flex-direction:column; gap:16px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div>
+          <h1>SunPath <span class="ne">Nepal</span></h1>
+          <p class="subtitle" data-i18n="subtitle">Plan where the sun falls on your home — pick your city and date, slide through the day, and see the real shadow your house casts before you build.</p>
+          <p class="author" data-i18n="author">Built by <strong>Prakash Saud</strong> — B.Arch. student at Far-Western University, Mahendranagar, Nepal · <a href="https://www.saudprakash.com.np" target="_blank" rel="noopener">Portfolio</a> · <a href="https://www.linkedin.com/in/prakashsaud" target="_blank" rel="noopener">LinkedIn</a></p>
+        </div>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button id="langEn" class="on" type="button">EN</button>
+          <button id="langNe" type="button">नेपाली</button>
+        </div>
+      </header>
+
+      <!-- Controls -->
+      <section class="card controls" aria-label="Controls">
+        <div class="field">
+          <label for="city" data-i18n="city">City</label>
+          <select id="city"></select>
+        </div>
+        <div class="field">
+          <label for="date" data-i18n="date">Date</label>
+          <input type="date" id="date" />
+        </div>
+        <div class="field">
+          <label data-i18n="time">Time of day</label>
+          <div class="time-row">
+            <input type="range" id="time" min="5" max="19" step="0.05" value="10" aria-label="Time" />
+            <button id="playBtn" type="button">▶ <span data-i18n="play">Play</span></button>
+          </div>
+          <div class="val" id="timeVal">10:00</div>
+        </div>
+        <div class="field">
+          <label for="height" data-i18n="height">Building height</label>
+          <input type="range" id="height" min="3" max="18" step="0.5" value="6" />
+          <div><span class="val" id="heightVal">6.0 m</span> · <span class="val" id="floorVal">2</span> <span data-i18n="floors">floors (≈3 m each)</span></div>
+        </div>
+        <div class="field">
+          <label data-i18n="facing">Road / front of house faces</label>
+          <div class="seg" id="facingSeg">
+            <button type="button" data-az="0">N</button>
+            <button type="button" data-az="90">E</button>
+            <button type="button" data-az="180" class="on">S</button>
+            <button type="button" data-az="270">W</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="rot" data-i18n="rot">Fine rotation of plot</label>
+          <input type="range" id="rot" min="-45" max="45" step="1" value="0" />
+          <div class="val" id="rotVal">0°</div>
+        </div>
+      </section>
+
+      <!-- Stage: diagram + readouts -->
+      <div class="stage">
+        <section class="card diagram-box">
+          <h2 data-i18n="diagramTitle">Your plot from above</h2>
+          <p class="hint" data-i18n="diagramHint">North is up. The grey shape is the shadow of your house at the chosen date and time.</p>
+          <svg id="diagram" viewBox="0 0 420 420" role="img" aria-label="Top-down plot diagram with sun position and building shadow">
+            <!-- sun path -->
+            <path id="sunPath" fill="none" stroke="var(--sun)" stroke-width="1.6" stroke-dasharray="5 5" opacity="0.65" />
+            <g id="hourDots"></g>
+            <!-- road -->
+            <g id="roadG">
+              <rect id="roadRect" x="110" y="18" width="200" height="26" rx="4" fill="var(--road)" />
+              <text id="roadText" x="210" y="35" text-anchor="middle" font-size="11" font-weight="700" fill="var(--muted)">ROAD</text>
+            </g>
+            <!-- plot -->
+            <rect x="60" y="60" width="300" height="300" fill="var(--plot)" stroke="var(--line)" stroke-width="1.5" />
+            <text x="70" y="78" font-size="10" font-weight="700" fill="var(--muted)">PLOT 24 m × 24 m</text>
+            <!-- shadow -->
+            <polygon id="shadowPoly" fill="var(--shadow-fill)" stroke="none" />
+            <!-- house -->
+            <g id="houseG">
+              <rect id="houseRect" x="-62" y="-50" width="124" height="100" fill="var(--house)" stroke="var(--house-line)" stroke-width="2" />
+              <rect id="doorRect" x="-14" y="50" width="28" height="7" fill="var(--sun)" />
+              <text id="houseText" y="4" text-anchor="middle" font-size="12" font-weight="700" fill="var(--house-line)">HOUSE</text>
+            </g>
+            <!-- sun -->
+            <line id="sunRay" stroke="var(--sun)" stroke-width="1.4" stroke-dasharray="3 4" opacity="0.8" />
+            <circle id="sunHalo" r="17" fill="var(--sun)" opacity="0.22" />
+            <circle id="sunDot" r="10" fill="var(--sun)" stroke="#fff" stroke-width="2" />
+            <!-- compass -->
+            <g font-size="13" font-weight="800" fill="var(--ink)">
+              <text x="210" y="16" text-anchor="middle">N</text>
+              <text x="404" y="215" text-anchor="middle">E</text>
+              <text x="210" y="416" text-anchor="middle">S</text>
+              <text x="16" y="215" text-anchor="middle">W</text>
+            </g>
+            <g transform="translate(384,36)">
+              <polygon points="0,-14 5,4 0,0 -5,4" fill="var(--sun)" />
+              <circle r="15" fill="none" stroke="var(--line)" />
+            </g>
+            <text id="shadowLbl" font-size="11" font-weight="700" fill="var(--ink)"></text>
+          </svg>
+          <div class="legend">
+            <span><i class="sw" style="background:var(--shadow-fill)"></i><span data-i18n="lgShadow">Shadow</span></span>
+            <span><i class="sw" style="background:var(--sun)"></i><span data-i18n="lgSun">Sun</span></span>
+            <span><i class="sw" style="background:var(--house)"></i><span data-i18n="lgHouse">House (10 m × 8 m)</span></span>
+            <span><i class="sw" style="background:var(--road)"></i><span data-i18n="lgRoad">Road / front side</span></span>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 data-i18n="readTitle">Sun right now (chosen time)</h2>
+          <p class="hint" id="placeLine"></p>
+          <div class="readouts">
+            <div class="ro wide">
+              <div class="k" data-i18n="rState">Sun position</div>
+              <div class="sun-state" id="rState">—</div>
+            </div>
+            <div class="ro"><div class="k" data-i18n="rAlt">Sun altitude</div><div class="v" id="rAlt">—</div><div class="s" data-i18n="rAltS">height of sun in sky</div></div>
+            <div class="ro"><div class="k" data-i18n="rAz">Sun azimuth</div><div class="v" id="rAz">—</div><div class="s" data-i18n="rAzS">direction from north</div></div>
+            <div class="ro"><div class="k" data-i18n="rShadow">Shadow length</div><div class="v" id="rShadow">—</div><div class="s" id="rShadowS">—</div></div>
+            <div class="ro"><div class="k" data-i18n="rShadowDir">Shadow points</div><div class="v" id="rShadowDir">—</div><div class="s" data-i18n="rShadowDirS">opposite the sun</div></div>
+            <div class="ro"><div class="k" data-i18n="rSunrise">Sunrise</div><div class="v" id="rSunrise">—</div></div>
+            <div class="ro"><div class="k" data-i18n="rSunset">Sunset</div><div class="v" id="rSunset">—</div></div>
+            <div class="ro"><div class="k" data-i18n="rNoon">Solar noon</div><div class="v" id="rNoon">—</div><div class="s" data-i18n="rNoonS">sun at its highest</div></div>
+            <div class="ro"><div class="k" data-i18n="rDay">Day length</div><div class="v" id="rDay">—</div></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Facades -->
+      <section class="card" style="margin-bottom:16px">
+        <h2 data-i18n="facTitle">Which walls get sun today?</h2>
+        <p class="hint" data-i18n="facHint">Hours of direct sun on each side of your house for the chosen city and date. A wall only counts while the sun is in front of it.</p>
+        <div class="facades" id="facades"></div>
+      </section>
+
+      <!-- Room planner -->
+      <div class="planner">
+        <section class="card">
+          <h2 data-i18n="planTitle">Room placement plan</h2>
+          <p class="hint" data-i18n="planHint">A simple 3 × 3 house plan. The bottom side faces the road. Tap a room name to change it; lit cells are receiving sun at the chosen time.</p>
+          <div class="edge-labels"><span id="edgeBackL"></span><span id="edgeBackR"></span></div>
+          <div class="plan-grid" id="planGrid"></div>
+          <div class="edge-labels"><span id="edgeFrontL"></span><span class="roadlab" id="edgeRoad"></span><span id="edgeFrontR"></span></div>
+        </section>
+        <section class="card">
+          <h2 data-i18n="advTitle">Placement advice</h2>
+          <p class="hint" data-i18n="advHint">Based on real sun hours for your city — winter mornings and hot summer afternoons counted separately.</p>
+          <div class="verdict" id="verdict"></div>
+          <ul class="advisor-list" id="advisorList"></ul>
+        </section>
+      </div>
+
+      <!-- Winter vs summer -->
+      <section class="card" style="margin-bottom:16px">
+        <h2 data-i18n="cmpTitle">Winter vs summer — the two days that decide a Nepali home</h2>
+        <p class="hint" data-i18n="cmpHint">21 December (shortest day) and 21 June (longest day), same city, same house height. In winter the low southern sun reaches deep into south rooms; in summer it is almost overhead.</p>
+        <div class="compare">
+          <div class="season winter">
+            <h3 id="winTitle"><span data-i18n="winT">Winter — 21 Dec</span></h3>
+            <table id="winTable"></table>
+            <div class="daybar"><i id="winBar"></i></div>
+          </div>
+          <div class="season summer">
+            <h3 id="sumTitle"><span data-i18n="sumT">Summer — 21 Jun</span></h3>
+            <table id="sumTable"></table>
+            <div class="daybar"><i id="sumBar"></i></div>
+          </div>
+        </div>
+        <div class="insight" id="cmpInsight"></div>
+      </section>
+
+      <!-- Guidance -->
+      <section class="card">
+        <h2 data-i18n="guideTitle">Design guidance for Nepali homes</h2>
+        <ul class="guide-list" id="guideList"></ul>
+      </section>
+
+      <footer data-i18n="footer">Sun positions are computed on this page with standard solar geometry (declination, hour angle, equation of time) for Nepal Time, UTC+5:45. Times are accurate to a few minutes — enough for planning rooms, eaves and courtyards, not for surveying.</footer>
+    </div>
+
+<script>
+"use strict";
+/* ============ Data ============ */
+var CITIES = [
+  { id:"mahendranagar", en:"Mahendranagar", ne:"महेन्द्रनगर", lat:28.963, lon:80.175 },
+  { id:"dhangadhi",     en:"Dhangadhi",     ne:"धनगढी",       lat:28.706, lon:80.584 },
+  { id:"kathmandu",     en:"Kathmandu",     ne:"काठमाडौं",     lat:27.717, lon:85.324 },
+  { id:"pokhara",       en:"Pokhara",       ne:"पोखरा",        lat:28.209, lon:83.985 },
+  { id:"biratnagar",    en:"Biratnagar",    ne:"विराटनगर",    lat:26.452, lon:87.271 },
+  { id:"nepalgunj",     en:"Nepalgunj",     ne:"नेपालगञ्ज",   lat:28.050, lon:81.616 },
+  { id:"dharan",        en:"Dharan",        ne:"धरान",         lat:26.812, lon:87.284 },
+  { id:"butwal",        en:"Butwal",        ne:"बुटवल",       lat:27.700, lon:83.448 }
+];
+var ROOMS = ["none","living","bedroom","kitchen","puja","study","bath","stairs","store"];
+/* 3x3 plan in house frame: rows back->front, cols left->right (left = east when front faces south) */
+var CELLS = [
+  { pos:"back-left",   facades:["back","left"],  room:"puja"    },
+  { pos:"back",        facades:["back"],         room:"bedroom" },
+  { pos:"back-right",  facades:["back","right"], room:"study"   },
+  { pos:"left",        facades:["left"],         room:"bath"    },
+  { pos:"centre",      facades:[],               room:"stairs"  },
+  { pos:"right",       facades:["right"],        room:"store"   },
+  { pos:"front-left",  facades:["front","left"], room:"kitchen" },
+  { pos:"front",       facades:["front"],        room:"living"  },
+  { pos:"front-right", facades:["front","right"],room:"bedroom" }
+];
+var state = {
+  lang:"en", city:CITIES[0], date:new Date(), time:10,
+  height:6, facing:180, rot:0, playing:false, selCell:7
+};
+
+/* ============ i18n ============ */
+var T = {
+  en:{
+    subtitle:"Plan where the sun falls on your home — pick your city and date, slide through the day, and see the real shadow your house casts before you build.",
+    author:'Built by <strong>Prakash Saud</strong> — B.Arch. student at Far-Western University, Mahendranagar, Nepal · <a href="https://www.saudprakash.com.np" target="_blank" rel="noopener">Portfolio</a> · <a href="https://www.linkedin.com/in/prakashsaud" target="_blank" rel="noopener">LinkedIn</a>',
+    city:"City", date:"Date", time:"Time of day", play:"Play", pause:"Pause",
+    height:"Building height", floors:"floors (≈3 m each)", facing:"Road / front of house faces", rot:"Fine rotation of plot",
+    diagramTitle:"Your plot from above", diagramHint:"North is up. The grey shape is the shadow of your house at the chosen date and time.",
+    lgShadow:"Shadow", lgSun:"Sun", lgHouse:"House (10 m × 8 m)", lgRoad:"Road / front side",
+    readTitle:"Sun right now (chosen time)",
+    rState:"Sun position", rAlt:"Sun altitude", rAltS:"height of sun in sky", rAz:"Sun azimuth", rAzS:"direction from north",
+    rShadow:"Shadow length", rShadowDir:"Shadow points", rShadowDirS:"opposite the sun",
+    rSunrise:"Sunrise", rSunset:"Sunset", rNoon:"Solar noon", rNoonS:"sun at its highest", rDay:"Day length",
+    facTitle:"Which walls get sun today?", facHint:"Hours of direct sun on each side of your house for the chosen city and date. A wall only counts while the sun is in front of it.",
+    planTitle:"Room placement plan", planHint:"A simple 3 × 3 house plan. The bottom side faces the road. Tap a room name to change it; lit cells are receiving sun at the chosen time.",
+    advTitle:"Placement advice", advHint:"Based on real sun hours for your city — winter mornings and hot summer afternoons counted separately.",
+    cmpTitle:"Winter vs summer — the two days that decide a Nepali home",
+    cmpHint:"21 December (shortest day) and 21 June (longest day), same city, same house height. In winter the low southern sun reaches deep into south rooms; in summer it is almost overhead.",
+    winT:"Winter — 21 Dec", sumT:"Summer — 21 Jun",
+    guideTitle:"Design guidance for Nepali homes",
+    footer:"Sun positions are computed on this page with standard solar geometry (declination, hour angle, equation of time) for Nepal Time, UTC+5:45. Times are accurate to a few minutes — enough for planning rooms, eaves and courtyards, not for surveying.",
+    road:"ROAD", plot:"PLOT 24 m × 24 m", house:"HOUSE",
+    front:"Front", back:"Back", left:"Left", right:"Right", centre:"Centre",
+    "back-left":"Back-left", "back-right":"Back-right", "front-left":"Front-left", "front-right":"Front-right",
+    sunNow:"sun in the", below:"Sun is below the horizon", night:"Night — no shadow",
+    shadowOf:"× the building height", noShadow:"no shadow (sun down)",
+    litNow:"SUN NOW", hrsDay:"h of sun today",
+    rooms:{ none:"— Empty —", living:"Living room", bedroom:"Bedroom", kitchen:"Kitchen", puja:"Puja room", study:"Study", bath:"Bath / WC", stairs:"Stairs", store:"Store" },
+    posNames:{ "back-left":"back-left corner", "back":"back side", "back-right":"back-right corner", "left":"left side", "centre":"centre of the house", "right":"right side", "front-left":"front-left corner", "front":"front side", "front-right":"front-right corner" },
+    gradeGood:"Good placement", gradeOk:"Workable — with a fix", gradePoor:"Poor placement",
+    cellSun:"sun today on this spot",
+    rows:{ sunrise:"Sunrise", sunset:"Sunset", day:"Day length", noonAlt:"Noon sun altitude", noonShadow:"Noon shadow length", southHrs:"Sun on a south wall" },
+    facNames:{ front:"Front wall", back:"Back wall", left:"Left wall", right:"Right wall" },
+    facNote:{ front:"faces the road", back:"rear of the house", left:"side wall", right:"side wall" }
+  },
+  ne:{
+    subtitle:"तपाईंको घरमा घाम कहाँ पर्छ योजना बनाउनुहोस् — शहर र मिति छान्नुहोस्, दिनभरि स्लाइड गर्नुहोस्, र बनाउनुअघि नै तपाईंको घरले पार्ने वास्तविक छायाँ हेर्नुहोस्।",
+    author:'निर्माता: <strong>प्रकाश साउद</strong> — B.Arch. विद्यार्थी, सुदूरपश्चिम विश्वविद्यालय, महेन्द्रनगर, नेपाल · <a href="https://www.saudprakash.com.np" target="_blank" rel="noopener">पोर्टफोलियो</a> · <a href="https://www.linkedin.com/in/prakashsaud" target="_blank" rel="noopener">LinkedIn</a>',
+    city:"शहर", date:"मिति", time:"दिनको समय", play:"चलाउनुहोस्", pause:"रोक्नुहोस्",
+    height:"भवनको उचाइ", floors:"तला (प्रत्येक ≈३ मि)", facing:"सडक / घरको अगाडि भाग फर्केको दिशा", rot:"जग्गाको थप घुमाइ",
+    diagramTitle:"माथिबाट तपाईंको जग्गा", diagramHint:"उत्तर माथितिर छ। खैरो आकार छानिएको मिति र समयमा तपाईंको घरको छायाँ हो।",
+    lgShadow:"छायाँ", lgSun:"सूर्य", lgHouse:"घर (१० मि × ८ मि)", lgRoad:"सडक / अगाडिको भाग",
+    readTitle:"अहिलेको सूर्य (छानिएको समय)",
+    rState:"सूर्यको स्थिति", rAlt:"सूर्यको उचाइ", rAltS:"आकाशमा सूर्यको कोण", rAz:"सूर्यको दिगंश", rAzS:"उत्तरबाट दिशा",
+    rShadow:"छायाँको लम्बाइ", rShadowDir:"छायाँ फर्केको दिशा", rShadowDirS:"सूर्यको विपरीत",
+    rSunrise:"सूर्योदय", rSunset:"सूर्यास्त", rNoon:"सौर्य मध्याह्न", rNoonS:"सूर्य सबैभन्दा माथि", rDay:"दिनको लम्बाइ",
+    facTitle:"आज कुन भित्तामा घाम पर्छ?", facHint:"छानिएको शहर र मितिमा तपाईंको घरको प्रत्येक भागमा पर्ने प्रत्यक्ष घामका घण्टा। सूर्य भित्ताको अगाडि हुँदा मात्र गनिन्छ।",
+    planTitle:"कोठा राख्ने योजना", planHint:"सरल ३ × ३ घर योजना। तल्लो भाग सडकतर्फ फर्केको छ। कोठाको नाम थिचेर बदल्नुहोस्; उज्याला कक्षहरूले छानिएको समयमा घाम पाइरहेका छन्।",
+    advTitle:"कोठा राख्ने सल्लाह", advHint:"तपाईंको शहरका वास्तविक घाम-घण्टामा आधारित — हिउँदका बिहान र गर्मीका दिउँसो छुट्टाछुट्टै गनिएका छन्।",
+    cmpTitle:"हिउँद बनाम गर्मी — नेपाली घर निर्धारण गर्ने दुई दिन",
+    cmpHint:"२१ डिसेम्बर (सबैभन्दा छोटो दिन) र २१ जुन (सबैभन्दा लामो दिन), उही शहर, उही घरको उचाइ। हिउँदमा होचो दक्षिणी घाम दक्षिणी कोठाभित्र गहिरो पुग्छ; गर्मीमा झन्डै टाउकोमाथि हुन्छ।",
+    winT:"हिउँद — २१ डिसेम्बर", sumT:"गर्मी — २१ जुन",
+    guideTitle:"नेपाली घरका लागि डिजाइन मार्गदर्शन",
+    footer:"सूर्यको स्थिति यही पृष्ठमा मानक सौर्य ज्यामिति (अवनति, घण्टा कोण, समय समीकरण) बाट नेपाल समय, UTC+5:45 का लागि गणना गरिएको हो। समय केही मिनेटसम्म सही छ — कोठा, छज्जा र आँगन योजनाका लागि पर्याप्त, सर्वेक्षणका लागि होइन।",
+    road:"सडक", plot:"जग्गा २४ मि × २४ मि", house:"घर",
+    front:"अगाडि", back:"पछाडि", left:"बायाँ", right:"दायाँ", centre:"बीच",
+    "back-left":"पछाडि-बायाँ", "back-right":"पछाडि-दायाँ", "front-left":"अगाडि-बायाँ", "front-right":"अगाडि-दायाँ",
+    sunNow:"सूर्य दिशा:", below:"सूर्य क्षितिजमुनि छ", night:"रात — छायाँ छैन",
+    shadowOf:"× भवनको उचाइ", noShadow:"छायाँ छैन (सूर्य अस्ताएको)",
+    litNow:"अहिले घाम", hrsDay:"घण्टा घाम आज",
+    rooms:{ none:"— खाली —", living:"बैठक कोठा", bedroom:"सुत्ने कोठा", kitchen:"भान्छा", puja:"पूजा कोठा", study:"अध्ययन कोठा", bath:"नुहाउने / शौचालय", stairs:"भर्‍याङ", store:"भण्डार" },
+    posNames:{ "back-left":"पछाडि-बायाँ कुना", "back":"पछाडिको भाग", "back-right":"पछाडि-दायाँ कुना", "left":"बायाँ भाग", "centre":"घरको बीच", "right":"दायाँ भाग", "front-left":"अगाडि-बायाँ कुना", "front":"अगाडिको भाग", "front-right":"अगाडि-दायाँ कुना" },
+    gradeGood:"राम्रो छनोट", gradeOk:"चल्छ — तर सुधार चाहिन्छ", gradePoor:"कमजोर छनोट",
+    cellSun:"घाम आज यस ठाउँमा",
+    rows:{ sunrise:"सूर्योदय", sunset:"सूर्यास्त", day:"दिनको लम्बाइ", noonAlt:"मध्याह्नमा सूर्यको उचाइ", noonShadow:"मध्याह्नमा छायाँको लम्बाइ", southHrs:"दक्षिण भित्तामा घाम" },
+    facNames:{ front:"अगाडिको भित्ता", back:"पछाडिको भित्ता", left:"बायाँ भित्ता", right:"दायाँ भित्ता" },
+    facNote:{ front:"सडकतर्फ फर्केको", back:"घरको पछाडि", left:"छेउको भित्ता", right:"छेउको भित्ता" }
+  }
+};
+function t(k){ return T[state.lang][k] || T.en[k] || k; }
+
+/* ============ Solar math (Nepal Time, UTC+5:45, meridian 86.25°E) ============ */
+var D2R = Math.PI/180, R2D = 180/Math.PI;
+function dayOfYear(d){ return Math.floor((d - new Date(d.getFullYear(),0,0)) / 864e5); }
+function solarDay(date, lat, lon){
+  var N = dayOfYear(date);
+  var decl = 23.45 * Math.sin(2*Math.PI*(284+N)/365);
+  var B = 2*Math.PI*(N-81)/365;
+  var eot = 9.87*Math.sin(2*B) - 7.53*Math.cos(B) - 1.5*Math.sin(B); /* minutes */
+  var tc = 4*(lon - 86.25) + eot;
+  var noon = 12 - tc/60;
+  var phi = lat*D2R, dl = decl*D2R;
+  var cosH0 = -Math.tan(phi)*Math.tan(dl);
+  var sr=null, ss=null, dayLen=0;
+  if (cosH0 <= -1) dayLen = 24;
+  else if (cosH0 < 1){
+    var H0 = Math.acos(cosH0)*R2D;
+    dayLen = 2*H0/15; sr = noon - dayLen/2; ss = noon + dayLen/2;
+  }
+  return { N:N, decl:decl, noon:noon, sr:sr, ss:ss, dayLen:dayLen };
+}
+function sunAt(date, lat, lon, tH){
+  var s = solarDay(date, lat, lon);
+  var phi = lat*D2R, dl = s.decl*D2R;
+  var H = 15*(tH - s.noon)*D2R;
+  var sinAlt = Math.sin(phi)*Math.sin(dl) + Math.cos(phi)*Math.cos(dl)*Math.cos(H);
+  var alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)))*R2D;
+  var y = -Math.cos(dl)*Math.sin(H);
+  var x = Math.sin(dl)*Math.cos(phi) - Math.cos(dl)*Math.sin(phi)*Math.cos(H);
+  var az = Math.atan2(y, x)*R2D; if (az < 0) az += 360;
+  return { alt:alt, az:az, day:s };
+}
+/* hours of direct sun on a vertical facade with outward normal azN, optionally time-filtered */
+function facadeHours(date, lat, lon, azN, filter){
+  var s = solarDay(date, lat, lon), hrs = 0, step = 0.05;
+  if (s.sr === null) return 0;
+  for (var tt = s.sr; tt < s.ss; tt += step){
+    if (filter && !filter(tt)) continue;
+    var p = sunAt(date, lat, lon, tt);
+    if (p.alt > 0 && Math.cos((p.az - azN)*D2R) > 0.02) hrs += step;
+  }
+  return hrs;
+}
+function facadeLit(date, lat, lon, azN, tH){
+  var p = sunAt(date, lat, lon, tH);
+  return p.alt > 0 && Math.cos((p.az - azN)*D2R) > 0.02;
+}
+
+/* ============ Helpers ============ */
+function $(id){ return document.getElementById(id); }
+function fmtTime(h){
+  if (h === null || h === undefined || isNaN(h)) return "—";
+  h = ((h % 24) + 24) % 24;
+  var hh = Math.floor(h), mm = Math.round((h - hh)*60);
+  if (mm === 60){ mm = 0; hh = (hh+1)%24; }
+  return (hh<10?"0":"")+hh + ":" + (mm<10?"0":"")+mm;
+}
+function fmtDur(h){
+  var hh = Math.floor(h), mm = Math.round((h-hh)*60);
+  return hh + "h " + (mm<10?"0":"")+mm + "m";
+}
+var WINDS_EN = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+var WINDS_NE = ["उत्तर","उत्तर-पूर्व","उत्तर-पूर्व","पूर्व","पूर्व","दक्षिण-पूर्व","दक्षिण-पूर्व","दक्षिण","दक्षिण","दक्षिण-पश्चिम","दक्षिण-पश्चिम","पश्चिम","पश्चिम","उत्तर-पश्चिम","उत्तर-पश्चिम","उत्तर"];
+function windName(az){ var i = Math.round(az/22.5)%16; return state.lang==="ne" ? WINDS_NE[i] : WINDS_EN[i]; }
+function norm360(a){ return ((a%360)+360)%360; }
+/* house facade outward normals (compass azimuths) given facing + fine rotation */
+function facadeNormals(){
+  var rot = state.facing - 180 + state.rot;
+  return {
+    front: norm360(180 + rot), back: norm360(0 + rot),
+    left:  norm360(90 + rot),  right: norm360(270 + rot)
+  };
+}
+function convexHull(pts){
+  pts = pts.slice().sort(function(a,b){ return a.x-b.x || a.y-b.y; });
+  function cross(o,a,b){ return (a.x-o.x)*(b.y-o.y) - (a.y-o.y)*(b.x-o.x); }
+  var lo=[], hi=[], i, p;
+  for (i=0;i<pts.length;i++){ p=pts[i]; while (lo.length>=2 && cross(lo[lo.length-2], lo[lo.length-1], p) <= 0) lo.pop(); lo.push(p); }
+  for (i=pts.length-1;i>=0;i--){ p=pts[i]; while (hi.length>=2 && cross(hi[hi.length-2], hi[hi.length-1], p) <= 0) hi.pop(); hi.push(p); }
+  lo.pop(); hi.pop(); return lo.concat(hi);
+}
+</script>
+
+<script>
+"use strict";
+/* ============ Rendering ============ */
+var CX = 210, CY = 210, SCALE = 12.5, SUN_R = 188;
+var year = function(){ return state.date.getFullYear(); };
+var WIN_DATE = function(){ return new Date(year(), 11, 21); };
+var SUM_DATE = function(){ return new Date(year(), 5, 21); };
+
+function renderDiagram(){
+  var c = state.city, p = sunAt(state.date, c.lat, c.lon, state.time);
+  /* sun path arc */
+  var d = "", hr = "";
+  if (p.day.sr !== null){
+    for (var tt = p.day.sr; tt <= p.day.ss + 0.001; tt += 0.25){
+      var q = sunAt(state.date, c.lat, c.lon, tt);
+      var x = CX + SUN_R*Math.sin(q.az*D2R), y = CY - SUN_R*Math.cos(q.az*D2R);
+      d += (d ? " L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+    }
+    for (var hh = Math.ceil(p.day.sr); hh <= Math.floor(p.day.ss); hh++){
+      var q2 = sunAt(state.date, c.lat, c.lon, hh);
+      hr += '<circle cx="'+(CX + SUN_R*Math.sin(q2.az*D2R)).toFixed(1)+'" cy="'+(CY - SUN_R*Math.cos(q2.az*D2R)).toFixed(1)+'" r="2.4" fill="var(--sun)" opacity="0.7"/>';
+    }
+  }
+  $("sunPath").setAttribute("d", d);
+  $("hourDots").innerHTML = hr;
+  /* sun marker */
+  var sx = CX + SUN_R*Math.sin(p.az*D2R), sy = CY - SUN_R*Math.cos(p.az*D2R);
+  var up = p.alt > 0;
+  $("sunDot").setAttribute("cx", sx); $("sunDot").setAttribute("cy", sy);
+  $("sunHalo").setAttribute("cx", sx); $("sunHalo").setAttribute("cy", sy);
+  $("sunDot").setAttribute("fill", up ? "var(--sun)" : "var(--muted)");
+  $("sunHalo").setAttribute("opacity", up ? 0.22 : 0);
+  $("sunRay").setAttribute("x1", sx); $("sunRay").setAttribute("y1", sy);
+  $("sunRay").setAttribute("x2", CX); $("sunRay").setAttribute("y2", CY);
+  $("sunRay").setAttribute("opacity", up ? 0.8 : 0.15);
+  /* road on the facing side */
+  var fr = norm360(state.facing + state.rot);
+  $("roadG").setAttribute("transform", "rotate(" + fr + " " + CX + " " + CY + ")");
+  $("roadText").setAttribute("transform", "rotate(" + (-fr) + " 210 31)");
+  $("roadText").textContent = t("road");
+  $("houseText").textContent = t("house");
+  /* house */
+  var rot = state.facing - 180 + state.rot;
+  $("houseG").setAttribute("transform", "translate(" + CX + " " + CY + ") rotate(" + rot + ")");
+  /* shadow */
+  var poly = $("shadowPoly"), lbl = $("shadowLbl");
+  if (up && p.alt > 0.3){
+    var lenM = state.height / Math.tan(p.alt*D2R);
+    var visM = Math.min(lenM, 30);
+    var sAz = norm360(p.az + 180);
+    var ox = Math.sin(sAz*D2R)*visM*SCALE, oy = -Math.cos(sAz*D2R)*visM*SCALE;
+    var hw = 62, hh2 = 50, rr = rot*D2R, pts = [];
+    [[-hw,-hh2],[hw,-hh2],[hw,hh2],[-hw,hh2]].forEach(function(pt){
+      var x = CX + pt[0]*Math.cos(rr) - pt[1]*Math.sin(rr);
+      var y = CY + pt[0]*Math.sin(rr) + pt[1]*Math.cos(rr);
+      pts.push({x:x, y:y}); pts.push({x:x+ox, y:y+oy});
+    });
+    var hull = convexHull(pts);
+    poly.setAttribute("points", hull.map(function(q){ return q.x.toFixed(1)+","+q.y.toFixed(1); }).join(" "));
+    poly.setAttribute("opacity", 1);
+    var tip = pts[1];
+    for (var i=1;i<pts.length;i++){ var dd = (pts[i].x-CX)*(pts[i].x-CX)+(pts[i].y-CY)*(pts[i].y-CY); var dt = (tip.x-CX)*(tip.x-CX)+(tip.y-CY)*(tip.y-CY); if (dd>dt) tip = pts[i]; }
+    lbl.setAttribute("x", Math.max(24, Math.min(396, tip.x)));
+    lbl.setAttribute("y", Math.max(14, Math.min(410, tip.y - 6)));
+    lbl.setAttribute("text-anchor", "middle");
+    lbl.textContent = lenM.toFixed(1) + " m";
+  } else {
+    poly.setAttribute("opacity", 0); lbl.textContent = "";
+  }
+}
+
+function renderReadouts(){
+  var c = state.city, p = sunAt(state.date, c.lat, c.lon, state.time), s = p.day;
+  $("placeLine").textContent = (state.lang==="ne" ? c.ne : c.en) + " · " + c.lat.toFixed(2) + "°N, " + c.lon.toFixed(2) + "°E · " + state.date.toDateString();
+  $("timeVal").textContent = fmtTime(state.time);
+  if (p.alt > 0){
+    $("rState").innerHTML = t("sunNow") + ' <span class="dir">' + windName(p.az) + " (" + Math.round(p.az) + '°)</span>';
+    $("rAlt").textContent = p.alt.toFixed(1) + "°";
+    $("rAz").textContent = Math.round(p.az) + "° " + windName(p.az);
+    var lenM = state.height / Math.tan(p.alt*D2R);
+    $("rShadow").textContent = lenM > 60 ? "> 60 m" : lenM.toFixed(1) + " m";
+    $("rShadowS").textContent = (lenM/state.height).toFixed(2) + " " + t("shadowOf");
+    $("rShadowDir").textContent = windName(norm360(p.az+180));
+  } else {
+    $("rState").textContent = t("below");
+    $("rAlt").textContent = p.alt.toFixed(1) + "°";
+    $("rAz").textContent = Math.round(p.az) + "° " + windName(p.az);
+    $("rShadow").textContent = "—";
+    $("rShadowS").textContent = t("noShadow");
+    $("rShadowDir").textContent = "—";
+  }
+  $("rSunrise").textContent = fmtTime(s.sr);
+  $("rSunset").textContent = fmtTime(s.ss);
+  $("rNoon").textContent = fmtTime(s.noon);
+  $("rDay").textContent = fmtDur(s.dayLen);
+}
+
+function renderFacades(){
+  var c = state.city, N = facadeNormals(), box = $("facades");
+  box.innerHTML = "";
+  ["front","left","back","right"].forEach(function(k){
+    var hrs = facadeHours(state.date, c.lat, c.lon, N[k], null);
+    var lit = facadeLit(state.date, c.lat, c.lon, N[k], state.time);
+    var div = document.createElement("div");
+    div.className = "fac";
+    div.innerHTML =
+      '<div class="fname"><span>' + t("facNames")[k] + '</span>' +
+      (lit ? '<span class="badge lit">' + t("litNow") + "</span>" : "") + "</div>" +
+      '<div><span class="fdir">' + windName(N[k]) + " · " + Math.round(N[k]) + '°</span></div>' +
+      '<div class="fhours">' + hrs.toFixed(1) + ' <span style="font-size:.8rem">' + t("hrsDay") + "</span></div>" +
+      '<div class="fnote">' + t("facNote")[k] + "</div>";
+    box.appendChild(div);
+  });
+}
+
+/* sun stats for one plan cell */
+function cellStats(cell){
+  var c = state.city, N = facadeNormals();
+  if (!cell.facades.length) return { today:0, winMorn:0, sumAft:0, winTot:0, lit:false };
+  var today=0, winMorn=0, sumAft=0, winTot=0, lit=false;
+  cell.facades.forEach(function(f){
+    today  = Math.max(today,  facadeHours(state.date, c.lat, c.lon, N[f], null));
+    winMorn= Math.max(winMorn,facadeHours(WIN_DATE(), c.lat, c.lon, N[f], function(tt){ return tt < 11; }));
+    sumAft = Math.max(sumAft, facadeHours(SUM_DATE(), c.lat, c.lon, N[f], function(tt){ return tt >= 14; }));
+    winTot = Math.max(winTot, facadeHours(WIN_DATE(), c.lat, c.lon, N[f], null));
+    if (facadeLit(state.date, c.lat, c.lon, N[f], state.time)) lit = true;
+  });
+  return { today:today, winMorn:winMorn, sumAft:sumAft, winTot:winTot, lit:lit };
+}
+
+function renderPlan(){
+  var grid = $("planGrid"); grid.innerHTML = "";
+  CELLS.forEach(function(cell, idx){
+    var st = cellStats(cell);
+    var div = document.createElement("div");
+    div.className = "cell" + (st.lit ? " lit" : "") + (idx === state.selCell ? " sel" : "");
+    var opts = ROOMS.map(function(r){
+      return '<option value="' + r + '"' + (r === cell.room ? " selected" : "") + ">" + t("rooms")[r] + "</option>";
+    }).join("");
+    div.innerHTML =
+      '<span class="cpos">' + t(cell.pos) + "</span>" +
+      '<select data-cell="' + idx + '" aria-label="Room">' + opts + "</select>" +
+      '<span class="ch">' + (cell.facades.length ? st.today.toFixed(1) + " " + t("cellSun") : "—") + "</span>";
+    div.addEventListener("click", function(e){
+      if (e.target.tagName !== "SELECT"){ state.selCell = idx; renderPlan(); renderVerdict(); }
+    });
+    grid.appendChild(div);
+  });
+  grid.querySelectorAll("select").forEach(function(sel){
+    sel.addEventListener("change", function(){
+      var i = +sel.getAttribute("data-cell");
+      CELLS[i].room = sel.value; state.selCell = i;
+      renderPlan(); renderVerdict();
+    });
+  });
+  var N = facadeNormals();
+  $("edgeBackL").textContent = "↑ " + windName(N.back) + " (" + t("back") + ")";
+  $("edgeBackR").textContent = "";
+  $("edgeFrontL").textContent = "↓ " + windName(N.front) + " (" + t("front") + ")";
+  $("edgeFrontR").textContent = "";
+  $("edgeRoad").textContent = "— " + t("road") + " —";
+}
+
+function verdictFor(cell){
+  var st = cellStats(cell), room = cell.room, L = state.lang;
+  var M = {
+    en:{
+      none:["—","Pick a room for this spot to get placement advice."],
+      livingGood:"South-side living rooms are the classic Nepali choice: " ,
+      morn:function(n){ return n.toFixed(1) + " h of winter morning sun (before 11:00, 21 Dec) reach this spot."; },
+      winTot:function(n){ return "In winter this spot collects " + n.toFixed(1) + " h of sun across the day — free heating when it is coldest."; },
+      sumAft:function(n){ return "Watch out: " + n.toFixed(1) + " h of hot summer afternoon sun (after 14:00, 21 Jun) also lands here — plan a deep eave (chajja), veranda or tree shade."; },
+      sumAftLow:function(n){ return "Only " + n.toFixed(1) + " h of summer afternoon sun reaches here, so overheating is unlikely."; },
+      noSun:"This spot gets almost no direct sun. It stays cool and dim — fine for storage or stairs, poor for a room you live in.",
+      centre:"The centre of the house gets no direct sun from any wall. Best kept for stairs, a puja niche with a skylight, or storage — not a living space.",
+      kitchenGood:"Morning sun in the kitchen is healthy and matches the Vastu Agni (south-east) corner idea — keep the cooking side toward the morning light.",
+      pujaGood:"Gentle morning light suits a puja room; the Vastu Ishanya (north-east) corner is the traditional choice.",
+      bedWest:"Bedrooms suffer on the hot afternoon side: the wall stores heat all afternoon and releases it at night. A bath, store or staircase makes a better buffer here.",
+      studyNote:"Studies like steady, glare-free light. Low direct sun is actually fine — north-facing diffuse light is what artists and readers prefer.",
+      buffer:"Baths, stores and stairs tolerate any side — they are the best buffer rooms against the hot west and cold north.",
+      generic:"Sun pattern here is moderate. Check the winter and summer numbers for this spot before fixing the room."
+    },
+    ne:{
+      none:["—","सल्लाहका लागि यस ठाउँमा कोठा छान्नुहोस्।"],
+      livingGood:"दक्षिणतर्फको बैठक नेपाली घरको क्लासिक छनोट हो: ",
+      morn:function(n){ return "यस ठाउँमा हिउँदको बिहानको घाम (११ बजेअघि, २१ डिसेम्बर) " + n.toFixed(1) + " घण्टा पुग्छ।"; },
+      winTot:function(n){ return "हिउँदमा यस ठाउँले दिनभरि " + n.toFixed(1) + " घण्टा घाम पाउँछ — सबैभन्दा जाडो हुँदा निःशुल्क ताप।"; },
+      sumAft:function(n){ return "सावधान: गर्मीको दिउँसोको तातो घाम (१४ बजेपछि, २१ जुन) पनि यहाँ " + n.toFixed(1) + " घण्टा पर्छ — गहिरो छज्जा, बरन्डा वा रूखको छायाँ योजना गर्नुहोस्।"; },
+      sumAftLow:function(n){ return "यहाँ गर्मीको दिउँसोको घाम केवल " + n.toFixed(1) + " घण्टा पुग्छ, त्यसैले अत्यधिक तात्ने सम्भावना कम छ।"; },
+      noSun:"यस ठाउँमा प्रत्यक्ष घाम लगभग पर्दैन। चिसो र अँध्यारो रहन्छ — भण्डार वा भर्‍याङका लागि ठीक, बस्ने कोठाका लागि कमजोर।",
+      centre:"घरको बीचमा कुनै भित्ताबाट प्रत्यक्ष घाम पुग्दैन। भर्‍याङ, स्काइलाइटसहितको पूजा कुना वा भण्डारका लागि उत्तम — बस्ने ठाउँ होइन।",
+      kitchenGood:"भान्छामा बिहानको घाम स्वस्थकर हुन्छ र वास्तुको अग्नि (दक्षिण-पूर्व) कुनासँग मेल खान्छ — खाना पकाउने भाग बिहानको उज्यालोतर्फ राख्नुहोस्।",
+      pujaGood:"पूजा कोठाका लागि हल्का बिहानको उज्यालो उपयुक्त छ; वास्तुको ईशान्य (उत्तर-पूर्व) कुना परम्परागत छनोट हो।",
+      bedWest:"तातो दिउँसोतर्फ सुत्ने कोठा नराम्रो हुन्छ: भित्ताले दिनभरि ताप सोस्छ र राति छाड्छ। यहाँ नुहाउने कोठा, भण्डार वा भर्‍याङ बफरका रूपमा राम्रो हुन्छ।",
+      studyNote:"अध्ययन कोठालाई स्थिर, चमकरहित उज्यालो चाहिन्छ। कम प्रत्यक्ष घाम वास्तवमा ठीक छ — उत्तरतर्फको फैलिएको उज्यालो कलाकार र पाठकले रुचाउँछन्।",
+      buffer:"नुहाउने कोठा, भण्डार र भर्‍याङ जुनसुकै भागमा चल्छन् — तातो पश्चिम र चिसो उत्तरविरुद्ध उत्तम बफर कोठा हुन्।",
+      generic:"यहाँ घामको ढाँचा मध्यम छ। कोठा निश्चित गर्नुअघि यस ठाउँका हिउँद र गर्मीका आँकडा हेर्नुहोस्।"
+    }
+  }[L];
+  if (room === "none") return { grade:"", cls:"", text:M.none[1] };
+  if (!cell.facades.length) return { grade:t("gradeOk"), cls:"ok", text:M.centre };
+  var parts = [], score = 0;
+  if (room === "living"){ score = st.winTot >= 4 ? 2 : (st.winTot >= 2 ? 1 : 0); parts.push(M.winTot(st.winTot)); parts.push(st.sumAft >= 2.5 ? M.sumAft(st.sumAft) : M.sumAftLow(st.sumAft)); if (st.sumAft >= 3.5) score--; }
+  else if (room === "kitchen"){ score = st.winMorn >= 2 ? 2 : (st.winMorn >= 0.8 ? 1 : 0); parts.push(M.morn(st.winMorn)); parts.push(M.kitchenGood); }
+  else if (room === "puja"){ score = st.winMorn >= 1.5 ? 2 : (st.winMorn >= 0.5 ? 1 : 0); parts.push(M.morn(st.winMorn)); parts.push(M.pujaGood); }
+  else if (room === "bedroom"){ score = st.sumAft >= 3 ? 0 : (st.sumAft >= 1.5 ? 1 : 2); if (st.winMorn >= 1.5) score = Math.min(2, score+1); parts.push(M.morn(st.winMorn)); parts.push(st.sumAft >= 1.5 ? M.bedWest : M.sumAftLow(st.sumAft)); }
+  else if (room === "study"){ score = st.sumAft >= 3 ? 1 : 2; parts.push(M.studyNote); parts.push(M.sumAft(st.sumAft)); }
+  else { score = 2; parts.push(M.buffer); parts.push(M.winTot(st.winTot)); }
+  if (st.winTot < 0.3 && room !== "study" && room !== "bath" && room !== "store" && room !== "stairs"){ parts.unshift(M.noSun); score = 0; }
+  var g = score >= 2 ? [t("gradeGood"), "good"] : (score === 1 ? [t("gradeOk"), "ok"] : [t("gradePoor"), "poor"]);
+  return { grade:g[0], cls:g[1], text:parts.join(" ") };
+}
+
+function renderVerdict(){
+  var cell = CELLS[state.selCell], v = verdictFor(cell);
+  $("verdict").innerHTML =
+    '<div class="grade ' + v.cls + '">' + (v.grade || t("rooms")[cell.room]) + "</div>" +
+    "<p><strong>" + t("rooms")[cell.room] + "</strong> · " + t("posNames")[cell.pos] + " — " + v.text + "</p>";
+  var N = facadeNormals(), c = state.city;
+  var sWin = facadeHours(WIN_DATE(), c.lat, c.lon, N.front, null);
+  var tips = {
+    en:[
+      "Your front (road) side faces <b>" + windName(N.front) + "</b>. On 21 Dec it receives <b>" + sWin.toFixed(1) + " h</b> of sun — that is the wall to open up with big windows if it faces south, and to keep small if it faces west.",
+      "Put the <b>living room and main bedroom toward the winter sun</b> (south / south-east), the <b>kitchen east</b> for morning light, and use <b>bath, store and stairs as a buffer on the west</b>.",
+      "A <b>chajja (eave) of about 60–90 cm</b> over south windows blocks the high summer sun but lets the low winter sun in — check both dates above with your house height."
+    ],
+    ne:[
+      "तपाईंको अगाडिको (सडक) भाग <b>" + windName(N.front) + "</b> तर्फ फर्केको छ। २१ डिसेम्बरमा यसले <b>" + sWin.toFixed(1) + " घण्टा</b> घाम पाउँछ — दक्षिण फर्केमा ठूला झ्याल खोल्ने, पश्चिम फर्केमा साना राख्ने भित्ता यही हो।",
+      "<b>बैठक र मुख्य सुत्ने कोठा हिउँदको घामतर्फ</b> (दक्षिण / दक्षिण-पूर्व), <b>भान्छा पूर्वतर्फ</b> बिहानको उज्यालोका लागि राख्नुहोस्, र <b>नुहाउने कोठा, भण्डार र भर्‍याङ पश्चिममा बफर</b> का रूपमा प्रयोग गर्नुहोस्।",
+      "दक्षिणी झ्यालमाथि <b>करिब ६०–९० सेमीको छज्जा</b> ले गर्मीको अग्लो घाम रोक्छ तर हिउँदको होचो घाम भित्र आउन दिन्छ — माथिका दुवै मिति तपाईंको घरको उचाइसँग जाँच्नुहोस्।"
+    ]
+  };
+  $("advisorList").innerHTML = tips[state.lang].map(function(x){ return "<li>" + x + "</li>"; }).join("");
+}
+
+function seasonRows(date){
+  var c = state.city, s = solarDay(date, c.lat, c.lon);
+  var noonP = sunAt(date, c.lat, c.lon, s.noon);
+  var shadow = noonP.alt > 0 ? state.height / Math.tan(noonP.alt*D2R) : Infinity;
+  var N = facadeNormals();
+  /* south wall in compass terms = normal nearest 180 */
+  var southHrs = facadeHours(date, c.lat, c.lon, 180, null);
+  return [
+    [t("rows").sunrise, fmtTime(s.sr)],
+    [t("rows").sunset, fmtTime(s.ss)],
+    [t("rows").day, fmtDur(s.dayLen)],
+    [t("rows").noonAlt, noonP.alt.toFixed(1) + "°"],
+    [t("rows").noonShadow, isFinite(shadow) ? shadow.toFixed(1) + " m" : "—"],
+    [t("rows").southHrs, southHrs.toFixed(1) + " h"]
+  ];
+}
+function renderCompare(){
+  var w = seasonRows(WIN_DATE()), sm = seasonRows(SUM_DATE());
+  function fill(id, rows){
+    $(id).innerHTML = rows.map(function(r){ return "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td></tr>"; }).join("");
+  }
+  fill("winTable", w); fill("sumTable", sm);
+  var wd = solarDay(WIN_DATE(), state.city.lat, state.city.lon).dayLen;
+  var sd = solarDay(SUM_DATE(), state.city.lat, state.city.lon).dayLen;
+  $("winBar").style.width = (wd/24*100) + "%";
+  $("sumBar").style.width = (sd/24*100) + "%";
+  var wAlt = sunAt(WIN_DATE(), state.city.lat, state.city.lon, solarDay(WIN_DATE(), state.city.lat, state.city.lon).noon).alt;
+  var sAlt = sunAt(SUM_DATE(), state.city.lat, state.city.lon, solarDay(SUM_DATE(), state.city.lat, state.city.lon).noon).alt;
+  var wSh = state.height/Math.tan(wAlt*D2R), sSh = state.height/Math.tan(sAlt*D2R);
+  $("cmpInsight").textContent = state.lang === "ne"
+    ? "२१ डिसेम्बरमा मध्याह्नको सूर्य केवल " + wAlt.toFixed(0) + "° माथि हुन्छ, त्यसैले तपाईंको " + state.height.toFixed(1) + " मि घरले " + wSh.toFixed(1) + " मि लामो छायाँ पार्छ — दक्षिणी कोठाले गहिरो घाम पाउँछ। २१ जुनमा सूर्य " + sAlt.toFixed(0) + "° मा पुग्छ र छायाँ केवल " + sSh.toFixed(1) + " मि हुन्छ, त्यसैले साधारण छज्जाले नै दक्षिणी भित्ता छायाँमा राख्छ। यही कारण दक्षिण फर्केको घर नेपालमा सबैभन्दा आरामदायी हुन्छ।"
+    : "On 21 Dec the noon sun is only " + wAlt.toFixed(0) + "° high, so your " + state.height.toFixed(1) + " m house throws a " + wSh.toFixed(1) + " m shadow and south rooms drink in deep sun. On 21 Jun the sun climbs to " + sAlt.toFixed(0) + "° and the noon shadow shrinks to " + sSh.toFixed(1) + " m — a simple eave shades the south wall. That swing is why a south-facing plot is prized in Nepal.";
+}
+
+var GUIDE = {
+  en:[
+    "<b>South is gold.</b> In Nepal's latitudes the winter sun stays in the southern sky, low and warm. Living rooms and bedrooms on the south get free heating in December–January and are easy to shade in June.",
+    "<b>East for the morning.</b> Kitchens and puja rooms work best on the east / south-east: first light, cooler cooking hours. Vastu places the kitchen in the Agni (south-east) corner and the puja room in Ishanya (north-east).",
+    "<b>Beware the west.</b> Summer afternoon sun is the hottest of the day and strikes west walls almost straight on. Keep bedrooms off the west; put stairs, bath or store there as a heat buffer, or shade it with a tree or veranda.",
+    "<b>North light is soft light.</b> North rooms get almost no direct sun — ideal for a study or studio, and the coolest rooms in hot Terai summers (Mahendranagar, Dhangadhi, Nepalgunj). They can feel cold in hill winters, so insulate.",
+    "<b>Entrance (Vastu note).</b> Traditional Vastu favours main entrances facing north, east or north-east, the master bedroom in the south-west, and water storage in the north-east. Treat these as cultural guidance alongside — not instead of — the sun numbers above.",
+    "<b>Courtyards (aangan).</b> A south-open courtyard collects winter sun for drying grain, clothes and sitting out; keep the south side of the courtyard low so it does not shade the house behind it."
+  ],
+  ne:[
+    "<b>दक्षिण सुनौलो छ।</b> नेपालको अक्षांशमा हिउँदको सूर्य दक्षिणी आकाशमा होचो र न्यानो रहन्छ। दक्षिणका बैठक र सुत्ने कोठाले डिसेम्बर–जनवरीमा निःशुल्क ताप पाउँछन् र जुनमा सजिलै छायाँमा राख्न सकिन्छ।",
+    "<b>बिहानका लागि पूर्व।</b> भान्छा र पूजा कोठा पूर्व / दक्षिण-पूर्वमा उत्तम हुन्छन्: पहिलो उज्यालो, चिसो पकाउने समय। वास्तुले भान्छा अग्नि (दक्षिण-पूर्व) कुनामा र पूजा कोठा ईशान्य (उत्तर-पूर्व) मा राख्छ।",
+    "<b>पश्चिमदेखि सावधान।</b> गर्मीको दिउँसोको घाम दिनकै सबैभन्दा तातो हुन्छ र पश्चिमी भित्तामा झन्डै सिधा ठोक्किन्छ। सुत्ने कोठा पश्चिममा नराख्नुहोस्; भर्‍याङ, नुहाउने कोठा वा भण्डार ताप-बफरका रूपमा राख्नुहोस्, वा रूख/बरन्डाले छायाँ दिनुहोस्।",
+    "<b>उत्तरी उज्यालो नरम हुन्छ।</b> उत्तरी कोठामा प्रत्यक्ष घाम लगभग पर्दैन — अध्ययन वा स्टुडियोका लागि आदर्श, र तातो तराई गर्मीमा (महेन्द्रनगर, धनगढी, नेपालगञ्ज) सबैभन्दा चिसा कोठा। पहाडी हिउँदमा चिसो हुन सक्छ, त्यसैले इन्सुलेसन गर्नुहोस्।",
+    "<b>मुख्य ढोका (वास्तु नोट)।</b> परम्परागत वास्तुले उत्तर, पूर्व वा उत्तर-पूर्व फर्केको मुख्य ढोका, दक्षिण-पश्चिममा मुख्य सुत्ने कोठा, र उत्तर-पूर्वमा पानी भण्डारण रुचाउँछ। यिनलाई माथिका घामका आँकडाको साथमा — सट्टामा होइन — सांस्कृतिक मार्गदर्शनका रूपमा लिनुहोस्।",
+    "<b>आँगन।</b> दक्षिण खुला आँगनले हिउँदको घाम बटुल्छ — अन्न, लुगा सुकाउन र घाम ताप्न। आँगनको दक्षिणी भाग होचो राख्नुहोस् ताकि पछाडिको घर छायाँमा नपरोस्।"
+  ]
+};
+function renderGuide(){
+  $("guideList").innerHTML = GUIDE[state.lang].map(function(g){ return "<li>" + g + "</li>"; }).join("");
+}
+
+function renderAll(){
+  renderDiagram(); renderReadouts(); renderFacades(); renderPlan(); renderVerdict(); renderCompare(); renderGuide();
+}
+
+/* ============ i18n apply ============ */
+function applyLang(){
+  document.querySelectorAll("[data-i18n]").forEach(function(el){
+    var v = t(el.getAttribute("data-i18n"));
+    if (typeof v === "string") el.innerHTML = v;
+  });
+  $("langEn").classList.toggle("on", state.lang === "en");
+  $("langNe").classList.toggle("on", state.lang === "ne");
+  $("playBtn").innerHTML = state.playing ? "⏸ <span>" + t("pause") + "</span>" : "▶ <span>" + t("play") + "</span>";
+  var citySel = $("city");
+  citySel.innerHTML = CITIES.map(function(c){
+    return '<option value="' + c.id + '"' + (c.id === state.city.id ? " selected" : "") + ">" + (state.lang === "ne" ? c.ne : c.en) + "</option>";
+  }).join("");
+  document.querySelectorAll("#facingSeg button").forEach(function(b){
+    var az = +b.getAttribute("data-az");
+    b.textContent = windName(az);
+    b.classList.toggle("on", az === state.facing);
+  });
+  renderAll();
+}
+
+/* ============ Events ============ */
+(function init(){
+  var citySel = $("city");
+  citySel.innerHTML = CITIES.map(function(c){
+    return '<option value="' + c.id + '">' + c.en + "</option>";
+  }).join("");
+  citySel.addEventListener("change", function(){
+    state.city = CITIES.filter(function(c){ return c.id === citySel.value; })[0];
+    renderAll();
+  });
+  var today = new Date();
+  var iso = today.getFullYear() + "-" + String(today.getMonth()+1).padStart(2,"0") + "-" + String(today.getDate()).padStart(2,"0");
+  $("date").value = iso; state.date = today;
+  $("date").addEventListener("change", function(){
+    if ($("date").value){ var p = $("date").value.split("-"); state.date = new Date(+p[0], +p[1]-1, +p[2]); }
+    renderAll();
+  });
+  $("time").addEventListener("input", function(){ state.time = +$("time").value; renderDiagram(); renderReadouts(); renderFacades(); renderPlan(); });
+  $("height").addEventListener("input", function(){
+    state.height = +$("height").value;
+    $("heightVal").textContent = state.height.toFixed(1) + " m";
+    $("floorVal").textContent = Math.round(state.height/3);
+    renderDiagram(); renderReadouts(); renderCompare();
+  });
+  $("rot").addEventListener("input", function(){
+    state.rot = +$("rot").value;
+    $("rotVal").textContent = state.rot + "°";
+    renderAll();
+  });
+  $("facingSeg").querySelectorAll("button").forEach(function(b){
+    b.addEventListener("click", function(){
+      state.facing = +b.getAttribute("data-az");
+      $("facingSeg").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x === b); });
+      renderAll();
+    });
+  });
+  var timer = null;
+  $("playBtn").addEventListener("click", function(){
+    state.playing = !state.playing;
+    $("playBtn").classList.toggle("playing", state.playing);
+    $("playBtn").innerHTML = state.playing ? "⏸ <span>" + t("pause") + "</span>" : "▶ <span>" + t("play") + "</span>";
+    if (state.playing){
+      timer = setInterval(function(){
+        state.time += 0.05;
+        if (state.time > 19) state.time = 5;
+        $("time").value = state.time;
+        renderDiagram(); renderReadouts(); renderFacades(); renderPlan();
+      }, 60);
+    } else if (timer){ clearInterval(timer); timer = null; }
+  });
+  $("langEn").addEventListener("click", function(){ state.lang = "en"; applyLang(); });
+  $("langNe").addEventListener("click", function(){ state.lang = "ne"; applyLang(); });
+  applyLang();
+})();
+</script>
+</body>
+</html>
